@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: cargo test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Build frontend assets for Tauri
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run build
+
+      - name: cargo test --workspace
+        run: cargo test --workspace
+
+      - name: Reject tracked Python cache
+        shell: pwsh
+        run: |
+          $tracked = git ls-files | Where-Object {
+            $_ -match '(^|/)__pycache__(/|$)' -or $_ -match '\.pyc$'
+          }
+          if ($tracked) {
+            Write-Host 'Tracked Python cache artifacts:'
+            $tracked | ForEach-Object { Write-Host "  $_" }
+            exit 1
+          }
+          Write-Host 'ok  git ls-files has no __pycache__ or *.pyc'
+
+  hygiene:
+    name: repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject tracked Python cache
+        run: |
+          tracked="$(git ls-files | grep -E '(^|/)__pycache__/|\.pyc$' || true)"
+          if [ -n "$tracked" ]; then
+            echo "Tracked Python cache artifacts:"
+            echo "$tracked"
+            exit 1
+          fi
+          echo "ok  git ls-files has no __pycache__ or *.pyc"
+          leftover="$(git ls-files 'scripts/__pycache__')"
+          if [ -n "$leftover" ]; then
+            echo "git ls-files scripts/__pycache__ is not empty:"
+            echo "$leftover"
+            exit 1
+          fi
+          echo "ok  git ls-files scripts/__pycache__ is empty"
+
+      - name: Default plugin config
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          manifest = json.loads(pathlib.Path("plugins/android/plugin.json").read_text(encoding="utf-8"))
+          props = manifest["settings"]["properties"]
+          lock = props["lockPosition"]["default"]
+          awake = props["stayAwake"]["default"]
+          errors = []
+          if lock is not False:
+              errors.append(f"lockPosition default must be false, got {lock!r}")
+          if awake is not True:
+              errors.append(f"stayAwake default must be true, got {awake!r}")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print("ok  lockPosition=false stayAwake=true")
+          PY

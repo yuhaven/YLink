@@ -508,6 +508,7 @@ fn launch(cfg: &Config) -> Result<String, String> {
     let settings = cfg.settings.clone();
     let mut window = cfg.window.clone();
 
+    #[cfg(windows)]
     if true {
         if let Some((x, y, width, height)) = landscape_rect() {
             window = Some(scrcpy::WindowSpec {
