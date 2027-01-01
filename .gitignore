@@ -18,6 +18,11 @@ plugins/*/bin/
 logs/
 .castpane/
 
+# python
+__pycache__/
+*.pyc
+*.pyo
+
 # editor / OS
 .vscode/
 .idea/

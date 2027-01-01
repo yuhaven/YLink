@@ -497,6 +497,10 @@ mod tests {
     #[test]
     fn arguments_path_is_under_appdata() {
         let path = arguments_path();
-        assert!(path.ends_with(r"leapbtw\uxplay-windows\arguments.txt"));
+        assert!(path.ends_with(
+            Path::new("leapbtw")
+                .join("uxplay-windows")
+                .join("arguments.txt")
+        ));
     }
 }

@@ -6,7 +6,7 @@
 - **iPad 直接可见**：首屏设备区就有「iPad / iPhone 投屏」，不用去「更多」里翻。
 - **文件互传**：已连接手机点「文件」，浏览手机目录、下载到电脑、发送到手机。
 - **核心不解码视频**：协议与渲染交给插件，核心只做发现、进程守护、窗口摆放、诊断。
-- **插件即协议**：加一个新协议 = 在 `plugins/` 下加一个目录，核心与前端零改动。
+- **插件即协议**：协议能力放在 `plugins/<id>/`（`plugin.json` + 独立进程）。AirPlay 页和文件互传页目前仍是前端专用界面。
 - **开源免费**：GPL-3.0。
 
 > 状态：v0.3.0。目标机型 HUAWEI Mate 60（BRA-AL00）/ HarmonyOS 4.2.0；iPad 接收端已做完整闭环，等待真机画面验收。
@@ -74,6 +74,7 @@ plugins/airplay/          # plugin.json + uxplay 引擎
 docs/plugin-api.md        # 插件契约（先读这个）
 scripts/e2e_wireless.ps1  # 无线投屏 L3 UI E2E
 scripts/e2e_v03.ps1       # AirPlay + 文件互传 L3 UI E2E
+scripts/gate.ps1          # 发布门禁：测试、打包、默认配置与产物校验
 scripts/mdns_probe.py     # AirPlay mDNS 验收（测试依赖 zeroconf）
 ```
 
@@ -94,7 +95,7 @@ scripts/mdns_probe.py     # AirPlay mDNS 验收（测试依赖 zeroconf）
 | 行为 | 说明 | 可配置 |
 |---|---|---|
 | 原生窗口 | 使用 Windows 标准标题栏：可拖动、最小化、最大化、关闭 | — |
-| 置顶 | 默认关闭；避免盖住控制台 | — |
+| 不置顶 | 「总在最前」开关已删除；投屏窗口不压在控制台上面 | — |
 | 画面旋转 | 右上角半透明按钮，每次点按画面转 90°，四档循环 | — |
 | 三键导航 | 窗口正下方、画面之外的白色工具条 | — |
 | 设置实时生效 | 控制台改动立即作用到当前投屏窗口；分辨率/帧率变化会重启画面约 1 秒 | — |
@@ -132,7 +133,11 @@ powershell -ExecutionPolicy Bypass -File scripts\e2e_cast.ps1 -Orientation portr
 
 `e2e_v03.ps1 -Scenario files` 的前置条件：`adb devices` 能看到手机（USB 或 `IP:5555` 的 `device` 状态）；否则脚本直接报 `PRECONDITION FAILED`（退出码 2）。`-Scenario airplay` 不需要 iPad，但会验证真实接收端广播；有 iPad 在场时才能补「画面出现」证据。
 
-`scripts/gate.ps1` 尚未实现；本版本没有声称门禁全绿。
+发布门禁（测试 → 打包 → 校验默认配置与产物；L3 UI 需另加 `-RunE2E`）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\gate.ps1
+```
 
 ## 运行行为
 
@@ -172,6 +177,9 @@ CastPane diagnose — 2 plugin(s) from ...\plugins
 ```powershell
 # 全部测试（核心 / 无线 / AirPlay / 文件解析）
 cargo test --workspace
+
+# 发布门禁
+powershell -ExecutionPolicy Bypass -File scripts\gate.ps1
 
 # 无窗口自检
 target\debug\castpane.exe --diagnose

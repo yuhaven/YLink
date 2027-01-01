@@ -14,6 +14,7 @@
 //! `waiting` instead of pretending the session is still on screen.
 
 mod engine;
+#[cfg(windows)]
 mod window;
 
 use serde_json::{json, Value};
@@ -281,13 +282,17 @@ fn monitor(session_id: String, pid: u32, receiver: String) {
                 return;
             }
 
+            #[cfg(windows)]
             let hwnd = window::find_video_window(pid);
+            #[cfg(not(windows))]
+            let hwnd: Option<isize> = None;
 
             match hwnd {
                 Some(hwnd) => {
                     let changed = Some(hwnd) != last_window;
                     last_window = Some(hwnd);
                     if !streaming || changed {
+                        #[cfg(windows)]
                         if let Some(spec) = window::receiver_rect() {
                             window::adopt(hwnd, &spec);
                         }
